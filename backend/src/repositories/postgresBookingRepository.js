@@ -4,6 +4,8 @@ const BOOKING_FIELDS = `
   guest_name AS "guestName",
   check_in::text AS "checkIn",
   check_out::text AS "checkOut",
+  rent::text AS rent,
+  memo,
   is_sample AS "isSample"
 `;
 
@@ -43,6 +45,11 @@ export function createPostgresBookingRepository({ pool }) {
       return result.rows;
     },
 
+    async getAllBookings() {
+      const result = await pool.query(`SELECT ${BOOKING_FIELDS} FROM bookings ORDER BY check_in, room_id, id`);
+      return result.rows;
+    },
+
     async getBookingById(id) {
       const result = await pool.query(
         `SELECT ${BOOKING_FIELDS} FROM bookings WHERE id = $1`,
@@ -68,19 +75,19 @@ export function createPostgresBookingRepository({ pool }) {
       return result.rows[0].conflict;
     },
 
-    async createBooking({ roomId, guestName, checkIn, checkOut }) {
+    async createBooking({ roomId, guestName, checkIn, checkOut, rent, memo }) {
       const result = await pool.query(
         `
-          INSERT INTO bookings (room_id, guest_name, check_in, check_out)
-          VALUES ($1, $2, $3::date, $4::date)
+          INSERT INTO bookings (room_id, guest_name, check_in, check_out, rent, memo)
+          VALUES ($1, $2, $3::date, $4::date, $5, $6)
           RETURNING ${BOOKING_FIELDS}
         `,
-        [roomId, guestName, checkIn, checkOut],
+        [roomId, guestName, checkIn, checkOut, rent, memo],
       );
       return result.rows[0];
     },
 
-    async updateBooking(id, { roomId, guestName, checkIn, checkOut }) {
+    async updateBooking(id, { roomId, guestName, checkIn, checkOut, rent, memo }) {
       const result = await pool.query(
         `
           UPDATE bookings
@@ -88,12 +95,14 @@ export function createPostgresBookingRepository({ pool }) {
               guest_name = $3,
               check_in = $4::date,
               check_out = $5::date,
+              rent = $6,
+              memo = $7,
               is_sample = FALSE,
               updated_at = NOW()
           WHERE id = $1
           RETURNING ${BOOKING_FIELDS}
         `,
-        [id, roomId, guestName, checkIn, checkOut],
+        [id, roomId, guestName, checkIn, checkOut, rent, memo],
       );
       return result.rows[0] ?? null;
     },

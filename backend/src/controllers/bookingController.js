@@ -1,5 +1,14 @@
 export function createBookingController({ bookingService }) {
   return {
+    async exportAll(request, response, next) {
+      try {
+        response.set('Cache-Control', 'no-store');
+        return response.json({ bookings: await bookingService.exportAll() });
+      } catch (error) {
+        return next(error);
+      }
+    },
+
     async create(request, response, next) {
       try {
         const booking = await bookingService.create(request.body);

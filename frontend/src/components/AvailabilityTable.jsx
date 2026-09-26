@@ -19,6 +19,8 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
       initialValues: {
         roomId,
         guestName: '',
+        rent: '',
+        memo: '',
         checkIn,
         checkOut: shiftCalendarDate(checkIn, 1),
       },
@@ -34,6 +36,8 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
       initialValues: {
         roomId,
         guestName: booking.guestName,
+        rent: booking.rent ?? '',
+        memo: booking.memo ?? '',
         checkIn: booking.checkIn,
         checkOut: booking.checkOut,
       },
@@ -109,7 +113,7 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
       <section className="table-card">
         <div className="table-heading">
           <div>
-            <h2>7 日房态</h2>
+            <h2>周房态明细</h2>
             <p>{data.meta.start} 至 {data.meta.end} · 点击空房可新增，点击已占用可查看详情</p>
           </div>
           <div className="legend" aria-label="状态图例">

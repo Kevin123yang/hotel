@@ -13,6 +13,8 @@ function App() {
       <Route path="/select-date" element={<SelectDatePage />} />
 
       <Route path="/availability" element={<AvailabilityPage />} />
+      <Route path="/availability/details" element={<AvailabilityPage view="details" />} />
+      <Route path="/availability/today" element={<Navigate to="/availability" replace />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

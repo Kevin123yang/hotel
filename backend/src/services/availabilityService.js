@@ -43,6 +43,8 @@ export async function getAvailability({ start, repository }) {
               guestName: activeBooking.guestName,
               checkIn: activeBooking.checkIn,
               checkOut: activeBooking.checkOut,
+              rent: activeBooking.rent ?? null,
+              memo: activeBooking.memo ?? '',
               isSample: activeBooking.isSample ?? false,
             }
           : null,

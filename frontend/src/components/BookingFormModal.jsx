@@ -82,6 +82,19 @@ function BookingFormModal({ config, roomIds, busy, error, onSubmit, onClose }) {
             </label>
           </div>
 
+          <label>
+            <span>租金</span>
+            <input type="number" min="0" max="9999999999.99" step="0.01"
+              value={values.rent ?? ''} onChange={(event) => updateField('rent', event.target.value)}
+              placeholder="价格/天" />
+          </label>
+          <label>
+            <span>附言</span>
+            <textarea rows="3" maxLength="2000" value={values.memo ?? ''}
+              onChange={(event) => updateField('memo', event.target.value)}
+              placeholder="附言" />
+          </label>
+
           {error && <p className="form-error" role="alert">{error}</p>}
 
           <div className="modal-actions">
@@ -97,4 +110,3 @@ function BookingFormModal({ config, roomIds, busy, error, onSubmit, onClose }) {
 }
 
 export default BookingFormModal;
-

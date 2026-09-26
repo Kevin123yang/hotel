@@ -10,6 +10,8 @@ export function createSampleBookingRepository() {
       return ROOM_IDS.map((id) => ({ id }));
     },
 
+    async getAllBookings() { return []; },
+
     async getBookings() {
       return [];
     },

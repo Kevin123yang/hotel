@@ -6,7 +6,7 @@ The application interface is in Chinese. The project documentation is in English
 
 ## Features
 
-- Displays a Monday-to-Sunday availability view for ten rooms: `2A`, `2B`, `3A`, `3B`, `4A`, `4B`, `4C`, `5A`, `5B`, and `5C`
+- Displays seven consecutive days of availability from a selected start date for ten rooms: `2A`, `2B`, `3A`, `3B`, `4A`, `4B`, `4C`, `5A`, `5B`, and `5C`
 - Lets the user select a date or move to the previous or next week
 - Loads only bookings overlapping the selected week from PostgreSQL; switching weeks fetches that week's records on demand, including stays spanning multiple weeks
 - Shows available and occupied rooms with both text and color
@@ -14,6 +14,8 @@ The application interface is in Chinese. The project documentation is in English
 - Creates a booking by selecting an available room
 - Opens booking details when an occupied room is selected
 - Updates or deletes an existing booking
+- Stores optional daily rent and a free-text memo for each booking; displays them for the selected day
+- Exports all stored bookings on demand as a real Excel `.xls` workbook (rent is the daily price)
 - Refreshes availability from the API after every booking change
 - Includes loading and API error states
 - Uses a mobile-friendly layout with horizontally scrollable date tabs and room cards
@@ -261,7 +263,7 @@ npm test
 npm run build
 ```
 
-- `npm test` runs the backend availability and booking-service tests.
+- `npm test` runs backend availability/booking-service tests and frontend XLS export round-trip tests.
 - `npm run build` creates a production frontend build.
 
 For a quick manual check:
@@ -346,3 +348,22 @@ This project intentionally does not include:
 - production monitoring or automated backups.
 
 The next production-oriented improvement should be authentication and role-based authorization, followed by a booking audit log and a backup policy.
+
+## Rent, memos, and XLS export
+
+The `rent` field is optional and represents the daily price for a booking (up to two decimal places).
+An empty `rent` means unknown, while `0` means zero. Use the `memo` field for free-text notes, for example
+`客人预计晚上 8 点到店`; this does not calculate a payment balance.
+Create or edit these fields from a room's booking form. The availability summary
+shows them for guests staying on the selected day. Export requests all stored bookings through `GET /api/bookings/export` only when
+the export button is clicked, with full stay dates and daily rent. Deleted bookings
+are not retained. Normal availability requests remain limited to the selected week.
+Large exports split across sheets at the XLS row limit.
+
+Existing databases need `npm run db:migrate` from `backend` before starting the
+updated API. The migration adds columns without deleting records; existing rent
+is NULL and memo is empty. Render's configured start command runs this migration
+automatically. Deploy both backend and frontend for the complete feature.
+
+The export module loads on demand and uses SheetJS BIFF8 output:
+https://docs.sheetjs.com/docs/api/write-options/

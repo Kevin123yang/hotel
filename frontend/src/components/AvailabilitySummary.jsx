@@ -33,4 +33,3 @@ function AvailabilitySummary({ selectedDay }) {
 }
 
 export default AvailabilitySummary;
-

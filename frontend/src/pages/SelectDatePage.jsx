@@ -11,10 +11,9 @@ function SelectDatePage() {
 
   function handleSubmit(event) {
     event.preventDefault();
-    const monday = getMondayOfWeek(startDate);
-
+    const weekStart = getMondayOfWeek(startDate);
     navigate(
-      `/availability?start=${encodeURIComponent(monday)}`,
+      `/availability?start=${encodeURIComponent(weekStart)}&selected=${encodeURIComponent(startDate)}`,
     );
   }
 
@@ -39,7 +38,7 @@ function SelectDatePage() {
         </label>
 
         <button type="submit">
-          查看周一至周日房态
+          查看当天房态
         </button>
       </form>
     </main>

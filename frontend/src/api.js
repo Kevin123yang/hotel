@@ -42,3 +42,9 @@ export async function deleteBooking(id) {
     method: 'DELETE',
   });
 }
+
+export async function fetchAllBookings() {
+  const body = await requestJson('/api/bookings/export', { cache: 'no-store' });
+  if (!Array.isArray(body?.bookings)) throw new Error('预订导出数据格式无效。');
+  return body.bookings;
+}

@@ -62,7 +62,7 @@ h1 {
   margin-top: 24px;
 }
 
-.home-actions a {
+.home-actions a, .home-actions button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -72,6 +72,10 @@ h1 {
   font-weight: 650;
   text-decoration: none;
 }
+
+.home-actions button { cursor: pointer; }
+.home-actions button:disabled { cursor: wait; opacity: 0.65; }
+.availability-actions { justify-content: flex-end; margin-top: 18px; }
 
 .primary-link { color: #fffdf8; background: #286657; border: 1px solid #286657; }
 .primary-link:hover { background: #1f5548; }
@@ -354,7 +358,7 @@ tbody tr:hover th { background: #faf8f2; }
 .booking-form { display: grid; gap: 16px; margin-top: 24px; }
 .booking-form label { display: grid; gap: 6px; }
 .booking-form label > span { color: #66756f; font-size: 0.76rem; font-weight: 650; }
-.booking-form input, .booking-form select {
+.booking-form input, .booking-form select, .booking-form textarea {
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
@@ -480,3 +484,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(49, 117, 98,
   .mobile-selected-day { align-items: flex-start; flex-direction: column; gap: 4px; }
   .mobile-selected-day span { text-align: left; }
 }
+
+.booking-memo { white-space: pre-wrap; overflow-wrap: anywhere; }
+.booking-form textarea { resize: vertical; font: inherit; }

@@ -33,3 +33,9 @@ VALUES
   ('5A', 8), ('5B', 9), ('5C', 10)
 ON CONFLICT (id) DO UPDATE
 SET display_order = EXCLUDED.display_order;
+
+-- Compatible with existing databases; unknown rent remains NULL.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rent NUMERIC(12,2)
+  CHECK (rent >= 0 AND rent <= 9999999999.99);
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS memo TEXT NOT NULL DEFAULT ''
+  CHECK (char_length(memo) <= 2000);

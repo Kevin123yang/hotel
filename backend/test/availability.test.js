@@ -38,6 +38,8 @@ test('返回连续 7 天和稳定的房态结构', async () => {
     guestName: '示例客人',
     checkIn: '2026-09-25',
     checkOut: '2026-09-27',
+    rent: null,
+    memo: '',
     isSample: false,
   });
   assert.equal(result.dates[1].rooms[0].status, 'occupied');
@@ -79,6 +81,26 @@ test('无效或缺少日期时返回明确的 400', async () => {
       assert.equal(response.status, 400);
       assert.equal(response.body.error.code, 'INVALID_START_DATE');
     }
+  } finally {
+    server.close();
+    await once(server, 'close');
+  }
+});
+
+
+test('导出读取全部历史且不调用按周房态查询', async () => {
+  const bookings = [{ id: 'old', roomId: '2A', checkIn: '2020-01-01', checkOut: '2020-01-02', rent: '100.00', memo: '转账附言' }];
+  const app = createApp({ repository: {
+    async getAllBookings() { return bookings; },
+    async getBookings() { throw new Error('不应调用按周查询'); },
+  } });
+  const server = app.listen(0);
+  await once(server, 'listening');
+  try {
+    const response = await request(server).get('/api/bookings/export');
+    assert.equal(response.status, 200);
+    assert.deepEqual(response.body.bookings, bookings);
+    assert.equal(response.headers['cache-control'], 'no-store');
   } finally {
     server.close();
     await once(server, 'close');

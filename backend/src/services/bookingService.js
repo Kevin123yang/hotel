@@ -15,6 +15,9 @@ function normalizeAndValidateBooking(input) {
     guestName: typeof input.guestName === 'string' ? input.guestName.trim() : '',
     checkIn: input.checkIn,
     checkOut: input.checkOut,
+    rent: null,
+    memo: input.memo === undefined ? '' : input.memo,
+
   };
 
   if (!booking.roomId || !booking.guestName || !booking.checkIn || !booking.checkOut) {
@@ -28,6 +31,18 @@ function normalizeAndValidateBooking(input) {
   }
   if (booking.checkIn >= booking.checkOut) {
     throw new HttpError(400, 'INVALID_BOOKING_RANGE', '退房日期必须晚于入住日期。');
+  }
+
+  if (input.rent !== undefined && input.rent !== null && input.rent !== '') {
+    const rent = String(input.rent);
+    if (!['string', 'number'].includes(typeof input.rent) ||
+        !/^\d{1,10}(\.\d{1,2})?$/.test(rent) || Number(rent) > 9999999999.99) {
+      throw new HttpError(400, 'INVALID_RENT', 'rent 必须为非负金额，最多两位小数且不超过 9999999999.99。');
+    }
+    booking.rent = Number(rent).toFixed(2);
+  }
+  if (typeof booking.memo !== 'string' || [...booking.memo].length > 2000) {
+    throw new HttpError(400, 'INVALID_MEMO', 'memo 必须为文字，不能超过 2000 个字符。');
   }
 
   return booking;
@@ -52,6 +67,8 @@ async function ensureRoomAndNoConflict(repository, booking, excludeId = null) {
 
 export function createBookingService({ repository }) {
   return {
+    async exportAll() { return repository.getAllBookings(); },
+
     async create(input) {
       const booking = normalizeAndValidateBooking(input);
       await ensureRoomAndNoConflict(repository, booking);
@@ -79,4 +96,3 @@ export function createBookingService({ repository }) {
     },
   };
 }
-

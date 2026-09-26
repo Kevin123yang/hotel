@@ -64,3 +64,29 @@ test('拒绝无效日期和重叠预订', async () => {
   );
 });
 
+
+test('租金和备忘录可保存、保留、修改及清空', async () => {
+  const service = createBookingService({ repository: createFakeRepository() });
+  const created = await service.create({ roomId: '2A', guestName: '测试', checkIn: '2026-10-01', checkOut: '2026-10-03', rent: '800.50', memo: '已交 500\n剩余 300.50' });
+  assert.equal(created.rent, '800.50');
+  assert.equal(created.memo, '已交 500\n剩余 300.50');
+  const updated = await service.update(created.id, { guestName: '新姓名' });
+  assert.equal(updated.rent, created.rent);
+  assert.equal(updated.memo, created.memo);
+  const cleared = await service.update(created.id, { rent: '', memo: '' });
+  assert.equal(cleared.rent, null);
+  assert.equal(cleared.memo, '');
+  const zero = await service.update(created.id, { rent: 0 });
+  assert.equal(zero.rent, '0.00');
+});
+
+test('拒绝无效金额和超长备忘录', async () => {
+  const service = createBookingService({ repository: createFakeRepository() });
+  const input = { roomId: '2A', guestName: '测试', checkIn: '2026-10-01', checkOut: '2026-10-03' };
+  for (const rent of [-1, '1.001', 'NaN', true, {}, '10000000000', '1e2']) {
+    await assert.rejects(() => service.create({ ...input, rent }), { code: 'INVALID_RENT' });
+  }
+  for (const memo of [null, 12, '字'.repeat(2001)]) {
+    await assert.rejects(() => service.create({ ...input, memo }), { code: 'INVALID_MEMO' });
+  }
+});
