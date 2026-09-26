@@ -8,6 +8,7 @@ The application interface is in Chinese. The project documentation is in English
 
 - Displays a Monday-to-Sunday availability view for ten rooms: `2A`, `2B`, `3A`, `3B`, `4A`, `4B`, `4C`, `5A`, `5B`, and `5C`
 - Lets the user select a date or move to the previous or next week
+- Loads only bookings overlapping the selected week from PostgreSQL; switching weeks fetches that week's records on demand, including stays spanning multiple weeks
 - Shows available and occupied rooms with both text and color
 - Shows the selected day's available count, occupied count, and available room numbers
 - Creates a booking by selecting an available room

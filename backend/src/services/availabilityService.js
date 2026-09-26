@@ -19,7 +19,7 @@ export function createAvailabilityService({ repository }) {
 export async function getAvailability({ start, repository }) {
   const [rooms, bookings] = await Promise.all([
     repository.getRooms(),
-    repository.getBookings(),
+    repository.getBookings({ start, endExclusive: addCalendarDays(start, WINDOW_DAYS) }),
   ]);
 
   if (!Array.isArray(rooms) || !Array.isArray(bookings)) {

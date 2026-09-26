@@ -17,7 +17,8 @@ test('返回连续 7 天和稳定的房态结构', async () => {
     async getRooms() {
       return [{ id: '2A' }, { id: '2B' }];
     },
-    async getBookings() {
+    async getBookings(range) {
+      assert.deepEqual(range, { start: '2026-09-25', endExclusive: '2026-10-02' });
       return [{
         id: 'booking-1',
         guestName: '示例客人',
@@ -44,6 +45,26 @@ test('返回连续 7 天和稳定的房态结构', async () => {
   assert.equal(result.dates[2].rooms[0].status, 'available');
   assert.equal(result.dates[2].rooms[0].booking, null);
   assert.deepEqual(result.dates[0].summary.availableRoomIds, ['2B']);
+});
+
+test('跨周入住保留，周开始当天退房和下周入住不占用当前周', async () => {
+  const bookings = [
+    { id: 'spanning', roomId: '2A', checkIn: '2026-09-01', checkOut: '2026-10-01' },
+    { id: 'departed', roomId: '2B', checkIn: '2026-09-20', checkOut: '2026-09-21' },
+    { id: 'future', roomId: '2B', checkIn: '2026-09-28', checkOut: '2026-09-30' },
+  ];
+  const repository = {
+    async getRooms() { return [{ id: '2A' }, { id: '2B' }]; },
+    async getBookings(range) {
+      assert.deepEqual(range, { start: '2026-09-21', endExclusive: '2026-09-28' });
+      return bookings;
+    },
+  };
+  const result = await getAvailability({ start: '2026-09-21', repository });
+  for (const day of result.dates) {
+    assert.equal(day.rooms[0].booking.id, 'spanning');
+    assert.equal(day.rooms[1].status, 'available');
+  }
 });
 
 test('无效或缺少日期时返回明确的 400', async () => {

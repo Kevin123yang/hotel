@@ -31,12 +31,14 @@ export function createPostgresBookingRepository({ pool }) {
       return result.rows[0] ?? null;
     },
 
-    async getBookings() {
+    async getBookings({ start, endExclusive }) {
+      // 只读取与当前周相交的入住记录，包含从上一周延续的入住。
       const result = await pool.query(`
         SELECT ${BOOKING_FIELDS}
         FROM bookings
+        WHERE check_in < $2::date AND check_out > $1::date
         ORDER BY check_in, room_id
-      `);
+      `, [start, endExclusive]);
 
       return result.rows;
     },
@@ -105,4 +107,3 @@ export function createPostgresBookingRepository({ pool }) {
     },
   };
 }
-
