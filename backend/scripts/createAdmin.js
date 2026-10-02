@@ -42,9 +42,9 @@ try {
   if (!/^[A-Za-z0-9_.-]{3,64}$/.test(username)) {
     throw new Error('账号应为 3–64 位英文字母、数字、下划线、点或短横线。');
   }
-  const password = await ask('请输入密码（10–128 个字符，输入不显示）：', true);
-  if ([...password].length < 10 || [...password].length > 128) {
-    throw new Error('密码必须为 10–128 个字符，建议使用密码管理器生成。');
+  const password = await ask('请输入密码（至少 10 个字符，最多 72 个 UTF-8 字节，输入不显示）：', true);
+  if ([...password].length < 10 || Buffer.byteLength(password, 'utf8') > 72) {
+    throw new Error('密码必须至少 10 个字符，且不能超过 72 个 UTF-8 字节。');
   }
   const confirmation = await ask('请再次输入密码：', true);
   if (password !== confirmation) throw new Error('两次密码不一致，未创建账号。');
@@ -59,7 +59,7 @@ try {
     .onConflictDoNothing({ target: users.username })
     .returning({ id: users.id });
   if (!created.length) throw new Error('该账号已存在，未修改原账号或密码。');
-  console.log('管理员账号创建成功。登录接口仍需另外实现。');
+  console.log('管理员账号创建成功，可以使用该账号登录。');
 } catch (error) {
   // Drizzle 错误可能包含 SQL 参数（包括哈希），因此不输出原始数据库错误。
   if (pool) {
