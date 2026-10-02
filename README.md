@@ -320,14 +320,6 @@ Create the empty GitHub repository before running the final two commands. Do not
 
 ### 3. Create the Render services
 
-To copy an existing local administrator with its original password, keep
-`backend/.env`'s `DATABASE_URL` pointing to the local database and add the Neon
-connection string as `NEON_DATABASE_URL`. After the target database has been
-migrated, run `npm run user:copy-to-neon -- admin` from `backend` (replace `admin`
-if needed). The command copies the password hash without exposing it and refuses
-to overwrite an existing username. The deployed backend's `DATABASE_URL` must
-point to that same Neon database for this account to work on the website.
-
 1. In Render, select **New > Blueprint**.
 2. Connect the GitHub repository.
 3. Render will read `render.yaml` and create `family-inn-api` and `family-inn-web`.
