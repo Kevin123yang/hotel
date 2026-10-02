@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
 import request from 'supertest';
-import { createApp } from '../src/app.js';
+import { testApp as createApp, authCookie } from './helpers/auth.js';
 import { getAvailability, isRoomOccupied } from '../src/services/availabilityService.js';
 
 test('入住日占用，退房日可用', () => {
@@ -77,7 +77,7 @@ test('无效或缺少日期时返回明确的 400', async () => {
 
   try {
     for (const query of ['', '?start=2026-02-30', '?start=09/25/2026']) {
-      const response = await api.get(`/api/availability${query}`);
+      const response = await api.get(`/api/availability${query}`).set('Cookie', authCookie);
       assert.equal(response.status, 400);
       assert.equal(response.body.error.code, 'INVALID_START_DATE');
     }
@@ -97,7 +97,7 @@ test('导出读取全部历史且不调用按周房态查询', async () => {
   const server = app.listen(0);
   await once(server, 'listening');
   try {
-    const response = await request(server).get('/api/bookings/export');
+    const response = await request(server).get('/api/bookings/export').set('Cookie', authCookie);
     assert.equal(response.status, 200);
     assert.deepEqual(response.body.bookings, bookings);
     assert.equal(response.headers['cache-control'], 'no-store');

@@ -65,8 +65,8 @@ function BookingDetailsModal({ details, busy, error, onEdit, onDelete, onClose }
             <strong>{formatDateLabel(booking.checkOut)}</strong>
             <small>{booking.checkOut}</small>
           </div>
-          <div><span>rent</span><strong>{booking.rent ?? '未填写'}</strong></div>
-          <div><span>memo</span><strong className="booking-memo">{booking.memo || '未填写'}</strong></div>
+          <div><span>租金</span><strong>{booking.rent ?? '未填写'}</strong></div>
+          <div><span>附录</span><strong className="booking-memo">{booking.memo || '未填写'}</strong></div>
         </div>
 
         <p className="stay-rule">

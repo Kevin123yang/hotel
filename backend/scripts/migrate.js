@@ -1,13 +1,9 @@
-import { readFile } from 'node:fs/promises';
 import { pool } from '../src/db/pool.js';
-
-const schemaUrl = new URL('../sql/001_create_tables.sql', import.meta.url);
+import { migrateDatabase } from '../src/db/migrate.js';
 
 try {
-  const sql = await readFile(schemaUrl, 'utf8');
-  await pool.query(sql);
-  console.log('数据库结构初始化完成。');
+  await migrateDatabase(pool);
+  console.log('Drizzle 数据库迁移完成。');
 } finally {
   await pool.end();
 }
-

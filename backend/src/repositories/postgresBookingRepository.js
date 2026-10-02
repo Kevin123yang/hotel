@@ -1,118 +1,82 @@
-const BOOKING_FIELDS = `
-  id::text AS id,
-  room_id AS "roomId",
-  guest_name AS "guestName",
-  check_in::text AS "checkIn",
-  check_out::text AS "checkOut",
-  rent::text AS rent,
-  memo,
-  is_sample AS "isSample"
-`;
+import { and, eq, gt, lt, ne, sql } from 'drizzle-orm';
+import { bookings, rooms } from '../db/schema.js';
 
-export function createPostgresBookingRepository({ pool }) {
+// Keep the public API shape unchanged: calendar dates and numeric rent are strings.
+const bookingFields = {
+  id: bookings.id,
+  roomId: bookings.roomId,
+  guestName: bookings.guestName,
+  checkIn: bookings.checkIn,
+  checkOut: bookings.checkOut,
+  rent: bookings.rent,
+  memo: bookings.memo,
+  isSample: bookings.isSample,
+};
+
+export function createPostgresBookingRepository({ db }) {
   return {
     source: 'postgresql',
     isSampleData: false,
 
     async getRooms() {
-      const result = await pool.query(`
-        SELECT id
-        FROM rooms
-        WHERE is_active = TRUE
-        ORDER BY display_order
-      `);
-
-      return result.rows;
+      return db.select({ id: rooms.id }).from(rooms)
+        .where(eq(rooms.isActive, true)).orderBy(rooms.displayOrder);
     },
 
     async getRoomById(roomId) {
-      const result = await pool.query(
-        'SELECT id FROM rooms WHERE id = $1 AND is_active = TRUE',
-        [roomId],
-      );
-      return result.rows[0] ?? null;
+      const rows = await db.select({ id: rooms.id }).from(rooms)
+        .where(and(eq(rooms.id, roomId), eq(rooms.isActive, true))).limit(1);
+      return rows[0] ?? null;
     },
 
     async getBookings({ start, endExclusive }) {
-      // 只读取与当前周相交的入住记录，包含从上一周延续的入住。
-      const result = await pool.query(`
-        SELECT ${BOOKING_FIELDS}
-        FROM bookings
-        WHERE check_in < $2::date AND check_out > $1::date
-        ORDER BY check_in, room_id
-      `, [start, endExclusive]);
-
-      return result.rows;
+      // Include stays beginning before the requested week; checkout is exclusive.
+      return db.select(bookingFields).from(bookings)
+        .where(and(lt(bookings.checkIn, endExclusive), gt(bookings.checkOut, start)))
+        .orderBy(bookings.checkIn, bookings.roomId);
     },
 
     async getAllBookings() {
-      const result = await pool.query(`SELECT ${BOOKING_FIELDS} FROM bookings ORDER BY check_in, room_id, id`);
-      return result.rows;
+      return db.select(bookingFields).from(bookings)
+        .orderBy(bookings.checkIn, bookings.roomId, bookings.id);
     },
 
     async getBookingById(id) {
-      const result = await pool.query(
-        `SELECT ${BOOKING_FIELDS} FROM bookings WHERE id = $1`,
-        [id],
-      );
-      return result.rows[0] ?? null;
+      const rows = await db.select(bookingFields).from(bookings)
+        .where(eq(bookings.id, id)).limit(1);
+      return rows[0] ?? null;
     },
 
     async hasOverlappingBooking({ roomId, checkIn, checkOut, excludeId = null }) {
-      const result = await pool.query(
-        `
-          SELECT EXISTS (
-            SELECT 1
-            FROM bookings
-            WHERE room_id = $1
-              AND check_in < $3::date
-              AND check_out > $2::date
-              AND ($4::uuid IS NULL OR id <> $4::uuid)
-          ) AS conflict
-        `,
-        [roomId, checkIn, checkOut, excludeId],
-      );
-      return result.rows[0].conflict;
+      const rows = await db.select({ id: bookings.id }).from(bookings)
+        .where(and(
+          eq(bookings.roomId, roomId),
+          lt(bookings.checkIn, checkOut),
+          gt(bookings.checkOut, checkIn),
+          excludeId === null ? undefined : ne(bookings.id, excludeId),
+        )).limit(1);
+      return rows.length > 0;
     },
 
     async createBooking({ roomId, guestName, checkIn, checkOut, rent, memo }) {
-      const result = await pool.query(
-        `
-          INSERT INTO bookings (room_id, guest_name, check_in, check_out, rent, memo)
-          VALUES ($1, $2, $3::date, $4::date, $5, $6)
-          RETURNING ${BOOKING_FIELDS}
-        `,
-        [roomId, guestName, checkIn, checkOut, rent, memo],
-      );
-      return result.rows[0];
+      const rows = await db.insert(bookings)
+        .values({ roomId, guestName, checkIn, checkOut, rent, memo })
+        .returning(bookingFields);
+      return rows[0];
     },
 
     async updateBooking(id, { roomId, guestName, checkIn, checkOut, rent, memo }) {
-      const result = await pool.query(
-        `
-          UPDATE bookings
-          SET room_id = $2,
-              guest_name = $3,
-              check_in = $4::date,
-              check_out = $5::date,
-              rent = $6,
-              memo = $7,
-              is_sample = FALSE,
-              updated_at = NOW()
-          WHERE id = $1
-          RETURNING ${BOOKING_FIELDS}
-        `,
-        [id, roomId, guestName, checkIn, checkOut, rent, memo],
-      );
-      return result.rows[0] ?? null;
+      const rows = await db.update(bookings)
+        .set({ roomId, guestName, checkIn, checkOut, rent, memo,
+          isSample: false, updatedAt: sql`now()` })
+        .where(eq(bookings.id, id)).returning(bookingFields);
+      return rows[0] ?? null;
     },
 
     async deleteBooking(id) {
-      const result = await pool.query(
-        `DELETE FROM bookings WHERE id = $1 RETURNING ${BOOKING_FIELDS}`,
-        [id],
-      );
-      return result.rows[0] ?? null;
+      const rows = await db.delete(bookings).where(eq(bookings.id, id))
+        .returning(bookingFields);
+      return rows[0] ?? null;
     },
   };
 }

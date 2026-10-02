@@ -21,7 +21,7 @@ The application interface is in Chinese. The project documentation is in English
 - Uses a mobile-friendly layout with horizontally scrollable date tabs and room cards
 - Prevents overlapping bookings in both the service layer and PostgreSQL
 
-> This version has no authentication. Anyone who can access a deployed site can view guest names and create, update, or delete bookings. Add authentication and authorization before using it as a public production system.
+> Admin routes and APIs require login. Create administrators using the local CLI; public registration is not provided.
 
 ## Availability Rule
 
@@ -47,7 +47,7 @@ The check-in date is occupied, while the check-out date is available for another
 - Node.js
 - Express
 - PostgreSQL
-- `pg` connection pool
+- Drizzle ORM with the `pg` connection pool
 - Node's built-in test runner and Supertest
 
 ## Project Structure
@@ -67,12 +67,12 @@ hotel/
 │   └── vite.config.js        # Local /api proxy to Express
 ├── backend/
 │   ├── scripts/
-│   │   └── migrate.js        # Applies the SQL schema
-│   ├── sql/
-│   │   └── 001_create_tables.sql
+│   │   └── migrate.js        # Applies pending Drizzle migrations
+│   ├── drizzle/              # Versioned SQL migrations and schema snapshots
+│   ├── drizzle.config.js     # Drizzle Kit configuration
 │   ├── src/
 │   │   ├── controllers/      # Converts HTTP requests into service calls
-│   │   ├── db/               # PostgreSQL connection pool
+│   │   ├── db/               # Drizzle schema/client and PostgreSQL pool
 │   │   ├── repositories/     # Data-access implementations
 │   │   ├── routes/           # Express API routes
 │   │   ├── services/         # Availability and booking business rules
@@ -89,13 +89,13 @@ hotel/
 The backend follows this dependency flow:
 
 ```text
-Router -> Controller -> Service -> Repository -> PostgreSQL
+Router -> Controller -> Service -> Repository -> Drizzle ORM -> pg -> PostgreSQL
 ```
 
 - **Router:** maps an HTTP method and URL to a controller.
 - **Controller:** reads request data and formats the HTTP response.
 - **Service:** validates input and applies booking rules.
-- **Repository:** contains PostgreSQL queries. This layer can be replaced without rewriting the business rules.
+- **Repository:** contains Drizzle ORM queries. This layer can be replaced without rewriting the business rules.
 
 ## Prerequisites
 
@@ -341,13 +341,13 @@ After Render assigns both URLs:
 
 This project intentionally does not include:
 
-- authentication or user roles;
+- public registration or customer roles;
 - online payments;
 - full guest profiles;
 - email or calendar integration;
 - production monitoring or automated backups.
 
-The next production-oriented improvement should be authentication and role-based authorization, followed by a booking audit log and a backup policy.
+Further improvements include a booking audit log and a backup policy.
 
 ## Rent, memos, and XLS export
 
@@ -367,3 +367,86 @@ automatically. Deploy both backend and frontend for the complete feature.
 
 The export module loads on demand and uses SheetJS BIFF8 output:
 https://docs.sheetjs.com/docs/api/write-options/
+
+## Drizzle ORM database access
+
+`backend/src/db/schema.js` maps the existing `rooms` and `bookings` tables.
+`backend/src/db/index.js` creates a Drizzle client using the existing `pg` pool.
+`postgresBookingRepository.js` uses this client for all room and booking CRUD.
+Dates remain `YYYY-MM-DD` strings and rent remains a decimal string or `null`,
+so the frontend API contract is unchanged.
+
+### Changing database tables
+
+From `backend`:
+
+```bash
+# 1. Edit src/db/schema.js, then generate a named migration:
+npm run db:generate -- --name=add_users
+# 2. Review the generated SQL in drizzle/, then apply it:
+npm run db:migrate
+```
+
+Commit the schema, generated SQL and `drizzle/meta` snapshots together. Generating
+migrations does not connect to or change the database. `db:migrate` uses the ORM
+migrator and records successful migrations in `drizzle.__drizzle_migrations`;
+subsequent runs apply only new entries. Render's existing startup command works
+unchanged, and the runtime migrator does not require the dev-only Drizzle Kit.
+
+The initial `0000_baseline.sql` is adapted for both an empty database and existing
+installations created by the former `001_create_tables.sql`. It preserves booking
+records, adds missing rent/memo columns, and registers the baseline automatically.
+This supports the known legacy schema, not arbitrary manually modified databases.
+No reset or manual insertion into the migration ledger is needed. The old SQL
+file is removed; its frozen test fixture is used only for upgrade regression tests.
+
+The baseline includes custom SQL for `btree_gist`, the non-overlap exclusion
+constraint, and room seeds. Future ordinary table changes come from `schema.js`.
+For special DDL/data migrations use:
+
+```bash
+npm run db:generate -- --custom --name=custom_change
+```
+
+Keep applied migrations immutable. Do not use `drizzle-kit push` as a substitute
+for this migration history: custom constraints and seeds are not fully represented
+by the schema snapshot. `npm run db:check` validates migration metadata.
+
+The database integration tests are opt-in: set `TEST_DATABASE_URL` to a disposable
+PostgreSQL database and run `npm test`. They apply migrations and exercise CRUD,
+date boundaries, amounts, exclusion constraints, upgrade preservation and repeat
+migration runs. Never use a production database for tests. Without this variable,
+the database tests are skipped.
+
+## Administrator login (JWT)
+
+Run `npm run db:migrate` and `npm run user:create-admin` from `backend`.
+Set a random `JWT_SECRET` of at least 32 bytes in the untracked `backend/.env`.
+To generate one locally: `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Never commit this key. Existing password hashes continue to work.
+
+Start both servers and open `/login` on the frontend (normally localhost:5173).
+Unauthenticated management pages redirect to login; login returns to the requested
+page. Each page includes logout. The APIs `/api/auth/login` (POST), `/api/auth/me`
+(GET), and `/api/auth/logout` (POST) use HttpOnly cookies; JWTs are not returned in
+JSON or stored in localStorage. Tokens expire after two hours without automatic
+refresh. Every protected request checks that the user still exists and is active.
+All current users are administrators; do not add public signup without roles.
+
+Requests changing data require `X-Requested-With: hotel-admin` and browser origins
+must match `FRONTEND_URL` exactly. The frontend sends credentials automatically.
+Use Vite's `/api` proxy for local development. API tests in Postman also need the
+custom header for POST/PATCH/DELETE and should retain the response cookie.
+
+For production set `NODE_ENV=production`, a private generated `JWT_SECRET`, and
+`FRONTEND_URL`. Cookies then require HTTPS. Set `TRUST_PROXY=1` only when the API
+is behind one trusted reverse proxy (for example the intended Render deployment).
+For cross-site deployments, set `AUTH_COOKIE_SAME_SITE=none`; browsers may still
+block third-party cookies, so prefer a same-site custom domain or same-origin
+API proxy. Do not disable origin checks to work around deployment issues.
+
+Logout clears the browser cookie, but a copied JWT remains valid until expiry
+unless the account is deleted/disabled or the signing key changes. Signing key
+rotation logs out everyone. This implementation does not include refresh tokens
+or a persistent token revocation store. Login attempts are limited per IP in each
+backend process; multiple backend instances need shared rate-limit storage.

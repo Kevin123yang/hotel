@@ -1,9 +1,10 @@
 import { createApp } from './app.js';
+import { db } from './db/index.js';
 import { pool } from './db/pool.js';
 import { createPostgresBookingRepository } from './repositories/postgresBookingRepository.js';
 
 const port = Number(process.env.PORT) || 3001;
-const repository = createPostgresBookingRepository({ pool });
+const repository = createPostgresBookingRepository({ db });
 const app = createApp({ repository });
 
 const server = app.listen(port, () => {

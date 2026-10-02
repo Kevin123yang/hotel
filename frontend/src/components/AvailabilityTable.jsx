@@ -1,100 +1,44 @@
-import { useState } from 'react';
-import { createBooking, deleteBooking, updateBooking } from '../api.js';
-import { formatDateLabel, shiftCalendarDate } from '../dateUtils.js';
-import AvailableRoomCell from './AvailableRoomCell.jsx';
-import BookingDetailsModal from './BookingDetailsModal.jsx';
-import BookingFormModal from './BookingFormModal.jsx';
-import OccupiedRoomCell from './OccupiedRoomCell.jsx';
+import { formatDateLabel } from "../dateUtils.js";
+import useBookingActions from "../hooks/useBookingActions.js";
+import AvailableRoomCell from "./AvailableRoomCell.jsx";
+import OccupiedRoomCell from "./OccupiedRoomCell.jsx";
+import BookingDetailsModal from "./BookingDetailsModal.jsx";
+import BookingFormModal from "./BookingFormModal.jsx";
 
-function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) {
-  const [selectedBooking, setSelectedBooking] = useState(null);
-  const [formConfig, setFormConfig] = useState(null);
-  const [mutationBusy, setMutationBusy] = useState(false);
-  const [mutationError, setMutationError] = useState('');
-
-  function openCreateForm(roomId, checkIn) {
-    setMutationError('');
-    setFormConfig({
-      mode: 'create',
-      initialValues: {
-        roomId,
-        guestName: '',
-        rent: '',
-        memo: '',
-        checkIn,
-        checkOut: shiftCalendarDate(checkIn, 1),
-      },
-    });
-  }
-
-  function openEditForm() {
-    const { booking, roomId } = selectedBooking;
-    setMutationError('');
-    setFormConfig({
-      mode: 'edit',
-      bookingId: booking.id,
-      initialValues: {
-        roomId,
-        guestName: booking.guestName,
-        rent: booking.rent ?? '',
-        memo: booking.memo ?? '',
-        checkIn: booking.checkIn,
-        checkOut: booking.checkOut,
-      },
-    });
-    setSelectedBooking(null);
-  }
-
-  async function handleFormSubmit(values) {
-    setMutationBusy(true);
-    setMutationError('');
-    try {
-      if (formConfig.mode === 'edit') {
-        await updateBooking(formConfig.bookingId, values);
-      } else {
-        await createBooking(values);
-      }
-      setFormConfig(null);
-      onDataChanged();
-    } catch (error) {
-      setMutationError(error.message || '保存预订失败，请稍后重试。');
-    } finally {
-      setMutationBusy(false);
-    }
-  }
-
-  async function handleDelete() {
-    if (!window.confirm(`确定删除 ${selectedBooking.roomId} 的这条预订吗？删除后对应日期将恢复为空房。`)) {
-      return;
-    }
-
-    setMutationBusy(true);
-    setMutationError('');
-    try {
-      await deleteBooking(selectedBooking.booking.id);
-      setSelectedBooking(null);
-      onDataChanged();
-    } catch (error) {
-      setMutationError(error.message || '删除预订失败，请稍后重试。');
-    } finally {
-      setMutationBusy(false);
-    }
-  }
+function AvailabilityTable({
+  data,
+  selectedDate,
+  onSelectDate,
+  onDataChanged,
+}) {
+  const {
+    selectedBooking,
+    formConfig,
+    mutationBusy,
+    mutationError,
+    openBookingDetails,
+    closeBookingDetails,
+    openCreateForm,
+    openEditForm,
+    closeForm,
+    handleFormSubmit,
+    handleDelete,
+  } = useBookingActions(onDataChanged);
 
   function renderRoomAction(room, date) {
-    if (room.status === 'occupied' && room.booking) {
+    if (room.status === "occupied" && room.booking) {
       return (
         <OccupiedRoomCell
           roomId={room.roomId}
           booking={room.booking}
           onOpen={({ roomId, booking }) => {
-            setSelectedBooking({ roomId, booking, selectedDate: date });
+            openBookingDetails(roomId, booking, date);
           }}
         />
       );
     }
 
-    if (room.status === 'available') {
+    if (room.status === "available") {
       return (
         <AvailableRoomCell
           roomId={room.roomId}
@@ -106,7 +50,8 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
     return <span className="status">资料缺失</span>;
   }
 
-  const selectedDay = data.dates.find(({ date }) => date === selectedDate) ?? data.dates[0];
+  const selectedDay =
+    data.dates.find(({ date }) => date === selectedDate) ?? data.dates[0];
 
   return (
     <>
@@ -114,11 +59,20 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
         <div className="table-heading">
           <div>
             <h2>周房态明细</h2>
-            <p>{data.meta.start} 至 {data.meta.end} · 点击空房可新增，点击已占用可查看详情</p>
+            <p>
+              {data.meta.start} 至 {data.meta.end} ·
+              点击空房可新增，点击已占用可查看详情
+            </p>
           </div>
           <div className="legend" aria-label="状态图例">
-            <span><i className="legend-dot available-dot" />空房</span>
-            <span><i className="legend-dot occupied-dot" />已占用</span>
+            <span>
+              <i className="legend-dot available-dot" />
+              空房
+            </span>
+            <span>
+              <i className="legend-dot occupied-dot" />
+              已占用
+            </span>
           </div>
         </div>
 
@@ -127,7 +81,11 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
             <thead>
               <tr>
                 <th scope="col">日期</th>
-                {data.rooms.map(({ id }) => <th scope="col" key={id}>{id}</th>)}
+                {data.rooms.map(({ id }) => (
+                  <th scope="col" key={id}>
+                    {id}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -136,7 +94,7 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
                 return (
                   <tr
                     key={day.date}
-                    className={isSelected ? 'selected-row' : ''}
+                    className={isSelected ? "selected-row" : ""}
                     onClick={() => onSelectDate(day.date)}
                   >
                     <th scope="row">
@@ -162,14 +120,18 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
         </div>
 
         <div className="mobile-availability">
-          <div className="mobile-date-tabs" role="tablist" aria-label="选择日期">
+          <div
+            className="mobile-date-tabs"
+            role="tablist"
+            aria-label="选择日期"
+          >
             {data.dates.map((day) => (
               <button
                 key={day.date}
                 type="button"
                 role="tab"
                 aria-selected={day.date === selectedDay.date}
-                className={day.date === selectedDay.date ? 'active' : ''}
+                className={day.date === selectedDay.date ? "active" : ""}
                 onClick={() => onSelectDate(day.date)}
               >
                 <strong>{formatDateLabel(day.date)}</strong>
@@ -180,12 +142,18 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
 
           <div className="mobile-selected-day">
             <strong>{formatDateLabel(selectedDay.date)}</strong>
-            <span>{selectedDay.summary.available} 间空房 · {selectedDay.summary.occupied} 间已占用</span>
+            <span>
+              {selectedDay.summary.available} 间空房 ·{" "}
+              {selectedDay.summary.occupied} 间已占用
+            </span>
           </div>
 
           <div className="mobile-room-grid">
             {selectedDay.rooms.map((room) => (
-              <article className={`mobile-room-card mobile-room-${room.status}`} key={room.roomId}>
+              <article
+                className={`mobile-room-card mobile-room-${room.status}`}
+                key={room.roomId}
+              >
                 <div className="mobile-room-name">
                   <strong>{room.roomId}</strong>
                   <span>客房</span>
@@ -200,27 +168,19 @@ function AvailabilityTable({ data, selectedDate, onSelectDate, onDataChanged }) 
       <BookingDetailsModal
         details={selectedBooking}
         busy={mutationBusy}
-        error={selectedBooking ? mutationError : ''}
+        error={selectedBooking ? mutationError : ""}
         onEdit={openEditForm}
         onDelete={handleDelete}
-        onClose={() => {
-          setSelectedBooking(null);
-          setMutationError('');
-        }}
+        onClose={closeBookingDetails}
       />
 
       <BookingFormModal
         config={formConfig}
         roomIds={data.rooms.map(({ id }) => id)}
         busy={mutationBusy}
-        error={formConfig ? mutationError : ''}
+        error={formConfig ? mutationError : ""}
         onSubmit={handleFormSubmit}
-        onClose={() => {
-          if (!mutationBusy) {
-            setFormConfig(null);
-            setMutationError('');
-          }
-        }}
+        onClose={closeForm}
       />
     </>
   );

@@ -1,11 +1,19 @@
 const API_BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 async function requestJson(url, options = {}) {
-  const response = await fetch(`${API_BASE_URL}${url}`, options);
+  const response = await fetch(`${API_BASE_URL}${url}`, {
+    ...options, credentials: 'include',
+    headers: { ...options.headers, 'X-Requested-With': 'hotel-admin' },
+  });
   const body = response.status === 204 ? null : await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new Error(body?.error?.message || `请求失败（${response.status}）`);
+    const error = new Error(body?.error?.message || `请求失败（${response.status}）`);
+    error.status = response.status;
+    if (response.status === 401 && url !== '/api/auth/login') {
+      window.dispatchEvent(new Event('auth:expired'));
+    }
+    throw error;
   }
 
   return body;
@@ -48,3 +56,10 @@ export async function fetchAllBookings() {
   if (!Array.isArray(body?.bookings)) throw new Error('预订导出数据格式无效。');
   return body.bookings;
 }
+
+export const getCurrentUser = () => requestJson('/api/auth/me', { cache: 'no-store' });
+export const loginAdmin = (username, password) => requestJson('/api/auth/login', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username, password }),
+});
+export const logoutAdmin = () => requestJson('/api/auth/logout', { method: 'POST' });
